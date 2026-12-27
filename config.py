@@ -23,6 +23,12 @@ class Config:
         "pool_pre_ping": True,
         "pool_recycle": 1800,
     }
+    if not os.getenv("DATABASE_URL", "").startswith("sqlite"):
+        SQLALCHEMY_ENGINE_OPTIONS.update({
+            "pool_size": 20,
+            "max_overflow": 20,
+            "pool_timeout": 30,
+        })
 
     # --------------------------------------------------
     # Redis for Celery background tasks
@@ -58,7 +64,7 @@ class Config:
 
     PERMANENT_SESSION_LIFETIME = 3600
     WTF_CSRF_TIME_LIMIT = 3600
-    MAX_CONTENT_LENGTH = 12 * 1024 * 1024
+    MAX_CONTENT_LENGTH = 16 * 1024 * 1024
     APP_ENV = os.getenv("APP_ENV", "development")
     SMTP_HOST = os.getenv("SMTP_HOST", "")
     SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
@@ -104,7 +110,7 @@ class Config:
     # --------------------------------------------------
     MONITOR_INTERVAL_MINUTES = max(
         1,
-        int(os.getenv("MONITOR_INTERVAL_MINUTES", "5")),
+        int(os.getenv("MONITOR_INTERVAL_MINUTES", "1")),
     )
 
     # --------------------------------------------------

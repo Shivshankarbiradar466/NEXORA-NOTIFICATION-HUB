@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% block title %}NEXORA · Ask NEXORA Chatbot{% endblock %}
+{% block content %}
+<section class="nx-welcome">
+  <div>
+    <span class="nx-eyebrow">INTELLIGENT WEBSITE CHATBOT & EMAIL COPILOT</span>
+    <h1>Ask NEXORA</h1>
+    <p>Your interactive website guide and email copilot. Ask anything about how NEXORA works, how to connect Google, how to connect and sync data, or search and summarize your emails and tasks.</p>
+  </div>
+</section>
+
+<section class="nx-card" style="padding:24px;max-width:1050px;margin-bottom:30px;">
+  <div class="nx-card-head" style="margin-bottom:16px;">
+    <div>
+      <div class="nx-card-title" style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:20px;">🤖</span>
+        <span>Website Chatbot & Mailbox Assistant</span>
+      </div>
+      <small>Ask questions about website features or search your synced emails and attachments</small>
+    </div>
+    <span class="nx-badge" style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.3);">Online · Ready to Help</span>
+  </div>
+
+  <!-- Quick Website & Mailbox Prompts -->
+  <div style="margin-bottom:18px;">
+    <small style="color:#94a3b8;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:8px;">Suggested Questions:</small>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      {% for prompt in [
+        "How to connect Google?",
+        "How to connect data & sync?",
+        "How does NEXORA work?",
+        "How to set up WhatsApp alerts?",
+        "How does 2-Step Verification work?",
+        "How does Auto AI Reply work?",
+        "Find tasks and deadlines",
+        "Summarize my inbox"
+      ] %}
+      <button type="button" class="nx-link-btn ask-prompt" data-prompt="{{ prompt }}" style="background:rgba(30,58,138,0.2);border:1px solid rgba(59,130,246,0.3);color:#93c5fd;border-radius:20px;padding:6px 14px;font-size:12px;cursor:pointer;transition:all .2s ease;">
+        {{ prompt }}
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div id="assistantMessages" aria-live="polite" style="display:flex;flex-direction:column;gap:14px;margin-bottom:20px;max-height:600px;overflow-y:auto;padding-right:6px;">
+    <article style="padding:16px 18px;border-radius:14px;background:rgba(84,140,255,.09);border:1px solid rgba(84,140,255,.2);display:flex;gap:14px;align-items:flex-start;">
+      <div style="width:36px;height:36px;border-radius:50%;background:#1d4ed8;display:grid;place-items:center;font-size:18px;flex-shrink:0;">🤖</div>
+      <div style="flex:1;">
+        <strong style="color:#60a5fa;font-size:14px;">NEXORA Assistant</strong>
+        <p style="margin:6px 0 0;line-height:1.6;color:#e2e8f0;">
+          👋 Hi there! I am your <strong>NEXORA Website Chatbot & Email Copilot</strong>.<br><br>
+          I can guide you on <strong>how to connect Google</strong>, <strong>how to connect data and sync emails</strong>, <strong>how to set up WhatsApp alerts</strong>, <strong>2-Step Verification</strong>, and <strong>Auto AI Replies</strong>.<br>
+          You can also ask me to find specific emails, list upcoming task deadlines, or search attachment documents!
+        </p>
+      </div>
+    </article>
+  </div>
+
+  <form id="assistantForm" style="display:flex;gap:10px;align-items:flex-end;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <textarea id="assistantQuestion" name="question" required maxlength="500" rows="2" placeholder="Ask anything about how to use NEXORA, connect Google/data, or search emails…" style="flex:1;min-width:0;resize:vertical;padding:13px 15px;border:1px solid rgba(120,150,190,.3);border-radius:12px;background:rgba(8,20,40,.55);color:inherit;font:inherit;font-size:14px;"></textarea>
+    <button class="nx-primary-btn" type="submit" id="assistantSend" style="padding:13px 24px;white-space:nowrap;font-weight:600;">Ask →</button>
+  </form>
+  <p class="nx-confidence" style="margin-top:12px;font-size:11px;color:#94a3b8;">Tip: Press <kbd style="background:rgba(255,255,255,0.1);padding:2px 5px;border-radius:4px;">Enter</kbd> to ask (use <kbd style="background:rgba(255,255,255,0.1);padding:2px 5px;border-radius:4px;">Shift + Enter</kbd> for a new line).</p>
+</section>
+
+<script>
+(() => {
+  const form = document.getElementById('assistantForm');
+  const input = document.getElementById('assistantQuestion');
+  const messages = document.getElementById('assistantMessages');
+  const send = document.getElementById('assistantSend');
+  const endpoint = {{ url_for('main.chat')|tojson }};
+
+  function formatBotText(raw) {
+    if (!raw) return '';
+    const div = document.createElement('div');
+    div.textContent = raw;
+    let safe = div.innerHTML;
+
+    // Convert markdown headers: ### Title -> <h4>
+    safe = safe.replace(/^### (.*$)/gim, '<h4 style="margin:12px 0 6px;color:#93c5fd;font-size:14px;font-weight:700;">$1</h4>');
+    // Convert markdown bold: **text** -> <strong>
+    safe = safe.replace(/\*\*(.*?)\*\*/g, '<strong style="color:#f8fafc;">$1</strong>');
+    // Convert markdown italic: *text* -> <em>
+    safe = safe.replace(/\*(.*?)\*/g, '<em>$1</em>');
+    // Convert markdown links: [label](url) -> <a>
+    safe = safe.replace(/\[(.*?)\]\((.*?)\)/g, (match, label, url) => {
+      const isExt = url.startsWith('http');
+      const target = isExt ? ' target="_blank" rel="noopener noreferrer"' : '';
+      return `<a href="${url}"${target} class="nx-chat-link" style="color:#60a5fa;text-decoration:underline;font-weight:600;padding:0 2px;">${label}</a>`;
+    });
+    // Convert line breaks
+    safe = safe.replace(/\n/g, '<br>');
+    return safe;
+  }
+
+  function addMessage(who, text, sources, suggestions) {
+    const isBot = (who === 'NEXORA' || who === 'NEXORA Assistant');
+    const card = document.createElement('article');
+    card.style.cssText = isBot
+      ? 'padding:16px 18px;border-radius:14px;border:1px solid rgba(84,140,255,.2);background:rgba(84,140,255,.07);display:flex;gap:14px;align-items:flex-start;'
+      : 'padding:14px 18px;border-radius:14px;border:1px solid rgba(120,150,190,.2);background:rgba(15,23,42,.65);display:flex;gap:14px;align-items:flex-start;';
+
+    const avatar = document.createElement('div');
+    avatar.style.cssText = isBot
+      ? 'width:34px;height:34px;border-radius:50%;background:#1d4ed8;display:grid;place-items:center;font-size:16px;flex-shrink:0;'
+      : 'width:34px;height:34px;border-radius:50%;background:#0284c7;display:grid;place-items:center;font-size:14px;font-weight:bold;color:#fff;flex-shrink:0;';
+    avatar.textContent = isBot ? '🤖' : 'You';
+    card.appendChild(avatar);
+
+    const contentDiv = document.createElement('div');
+    contentDiv.style.cssText = 'flex:1;min-width:0;';
+
+    const heading = document.createElement('strong');
+    heading.style.cssText = isBot ? 'color:#60a5fa;font-size:14px;' : 'color:#38bdf8;font-size:14px;';
+    heading.textContent = isBot ? 'NEXORA Assistant' : 'You';
+    contentDiv.appendChild(heading);
+
+    const bodyDiv = document.createElement('div');
+    bodyDiv.style.cssText = 'margin:6px 0 0;line-height:1.6;color:#e2e8f0;font-size:13.5px;';
+    if (isBot) {
+      bodyDiv.innerHTML = formatBotText(text);
+    } else {
+      bodyDiv.textContent = text;
+      bodyDiv.style.whiteSpace = 'pre-wrap';
+    }
+    contentDiv.appendChild(bodyDiv);
+
+    // Render mailbox source links if present
+    if (Array.isArray(sources) && sources.length > 0) {
+      const srcWrap = document.createElement('div');
+      srcWrap.style.marginTop = '12px';
+      sources.forEach(source => {
+        const item = document.createElement('div');
+        item.style.cssText = 'margin-top:8px;padding:10px 12px;border-radius:8px;background:rgba(84,140,255,.08);border:1px solid rgba(84,140,255,.15);';
+        const title = document.createElement('strong');
+        title.style.color = '#bfdbfe';
+        title.textContent = source.subject || '(Untitled source)';
+        item.appendChild(title);
+        if (source.sender) {
+          const sender = document.createElement('div');
+          sender.className = 'nx-confidence';
+          sender.style.color = '#94a3b8';
+          sender.textContent = source.sender;
+          item.appendChild(sender);
+        }
+        if (source.summary) {
+          const summary = document.createElement('p');
+          summary.style.cssText = 'margin:4px 0;font-size:12px;color:#cbd5e1;';
+          summary.textContent = source.summary;
+          item.appendChild(summary);
+        }
+        if (source.id) {
+          const link = document.createElement('a');
+          link.className = 'nx-link-btn';
+          link.href = {{ url_for('main.dashboard', view='all')|tojson }} + '#email-' + encodeURIComponent(source.id);
+          link.textContent = 'Open source in All Mail →';
+          link.style.display = 'inline-block';
+          link.style.marginTop = '4px';
+          item.appendChild(link);
+        }
+        srcWrap.appendChild(item);
+      });
+      contentDiv.appendChild(srcWrap);
+    }
+
+    // Render interactive follow-up suggestion chips
+    if (Array.isArray(suggestions) && suggestions.length > 0) {
+      const sugWrap = document.createElement('div');
+      sugWrap.style.cssText = 'margin-top:14px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;';
+      const label = document.createElement('span');
+      label.style.cssText = 'font-size:11px;color:#94a3b8;font-weight:600;margin-right:2px;';
+      label.textContent = 'Follow-up:';
+      sugWrap.appendChild(label);
+
+      suggestions.forEach(sug => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'nx-link-btn';
+        btn.style.cssText = 'background:rgba(59,130,246,0.15);border:1px solid rgba(59,130,246,0.3);color:#93c5fd;border-radius:16px;padding:3px 10px;font-size:11px;cursor:pointer;';
+        btn.textContent = sug;
+        btn.addEventListener('click', () => ask(sug));
+        sugWrap.appendChild(btn);
+      });
+      contentDiv.appendChild(sugWrap);
+    }
+
+    card.appendChild(contentDiv);
+    messages.appendChild(card);
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function ask(question) {
+    if (!question || !question.trim()) return;
+    const cleanQ = question.trim();
+    addMessage('You', cleanQ);
+    input.value = '';
+    send.disabled = true;
+    send.textContent = 'Thinking…';
+
+    try {
+      const data = new URLSearchParams();
+      data.set('question', cleanQ);
+      data.set('csrf_token', form.querySelector('[name="csrf_token"]').value);
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: data.toString(),
+        credentials: 'same-origin'
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'The assistant request failed.');
+      addMessage('NEXORA', result.answer || 'No answer returned.', result.sources || [], result.suggestions || []);
+    } catch (error) {
+      addMessage('NEXORA', error.message || 'Unable to connect to assistant right now. Please try again.');
+    } finally {
+      send.disabled = false;
+      send.textContent = 'Ask →';
+      input.focus();
+    }
+  }
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    ask(input.value);
+  });
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      ask(input.value);
+    }
+  });
+
+  document.querySelectorAll('.ask-prompt').forEach(button => {
+    button.addEventListener('click', () => ask(button.dataset.prompt || ''));
+  });
+})();
+</script>
+{% endblock %}

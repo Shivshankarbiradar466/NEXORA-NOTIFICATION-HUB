@@ -10,7 +10,7 @@ This implementation maps to the nine checks in the supplied `AppSecurityChecklis
 - Note: a simple arithmetic challenge is not equivalent to a specialist CAPTCHA service; add a provider CAPTCHA for internet-facing deployments if threat levels require it.
 
 ## 2. Signup and verification
-- Server-side username/email/password validation; password minimum is 12 characters.
+- Server-side username/email/password validation; password minimum is 6 characters.
 - Database unique constraints remain responsible for unique usernames/emails.
 - New local-password accounts require email verification, using a single-use hashed token that expires after 24 hours.
 - Generic responses are used for duplicate registration.
