@@ -27,6 +27,9 @@ limiter = Limiter(
 def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
+    if os.getenv("APP_ENV", "development").lower() == "production":
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     secret_key = str(app.config.get("SECRET_KEY") or "")
     if len(secret_key) < 32 or "generate-a-random" in secret_key.lower() or "replace-with-a-random" in secret_key.lower() or secret_key == "dev-only-change-me":
         raise RuntimeError("Set a strong random FLASK_SECRET_KEY of at least 32 characters in .env before starting NEXORA.")
